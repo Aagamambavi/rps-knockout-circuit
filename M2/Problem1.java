@@ -23,8 +23,21 @@ public class Problem1 extends BaseClass {
          *      3. We will use a for loop and start it from 0 with int i = 0 and keep going until i<the length of the array.
          *      4. If the value in the specefic spot of the array is odd and it's the first odd, then we print the odd number and set isFirstOdd to false.
          *      5. We keep doing this until the array is finished and for every additional odd number there is, we add a comma then the odd number.
-         * 
+         * Step 2: Steps commited
+         * Step 3: Code:
          */
+
+         boolean isFirstOdd = true;
+
+         for(int i = 0; i<arr.length; i++){
+            if(arr[i] % 2 != 0){
+                if(!isFirstOdd){
+                    System.out.print(", ");
+                }
+                System.out.print(arr[i]);
+                isFirstOdd = false;
+            }
+         }
 
         // End Solution Edits
         System.out.println("");
