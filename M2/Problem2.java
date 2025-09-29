@@ -26,9 +26,12 @@ public class Problem2 extends BaseClass {
          *         1. we first create a variable that tracks the total value
          *         2. we them do a for loop to go through each number in the array
          *         3. for each number in the array, we add it to the total so in the end we get the sum of all
-         *
-         * 
+         * Step 2: Steps for challenge 1 commited. 
+         * Step 3: Code:
          */
+        for(int i = 0; i<arr.length; i++){
+            total += arr[i];
+        }
         
       
         // Solve Challenge 2 here
@@ -36,8 +39,13 @@ public class Problem2 extends BaseClass {
          * Step 1: Sketch out plan using comments:
          *         1. the sum needs to represented with 2 decimal points no matter what it is so we will use String.format()
          *         2. String.format("%.2f", ...) will format it with 2 decimal points regardless of the number
+         * Step 2: Steps for challenge 2 commited.
+         * Step 3: Code:
          */
+
         Object modifiedTotal = "?";
+
+        modifiedTotal = String.format("%.2f", total);
 
         // End Solution Edits
         System.out.println("Total Raw Value: " +total);
