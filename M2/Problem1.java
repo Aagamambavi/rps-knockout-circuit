@@ -15,14 +15,23 @@ public class Problem1 extends BaseClass {
         // Step 3: Add code to solve the problem (add/commit as needed)
         System.out.print("Output Array: ");
         // Start Solution Edits
-        
+        /*
+         * Step 1: Sketch out plan using comments:
+         *         UCID: ama346    Date: 9/29/2025
+         *      1. we need to loop through each number in the array and check whether or not the number is odd.
+         *      2. To make sure the format is right, we create a boolean variable called isFirstODD and set it equal to true.
+         *      3. We will use a for loop and start it from 0 with int i = 0 and keep going until i<the length of the array.
+         *      4. If the value in the specefic spot of the array is odd and it's the first odd, then we print the odd number and set isFirstOdd to false.
+         *      5. We keep doing this until the array is finished and for every additional odd number there is, we add a comma then the odd number.
+         * 
+         */
 
         // End Solution Edits
         System.out.println("");
         System.out.println("______________________________________");
     }
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "ama346"; // <-- change to your UCID
         // no edits below this line
         printHeader(ucid, 1);
         printOdds(array1,1);
