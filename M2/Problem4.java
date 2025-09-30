@@ -39,7 +39,26 @@ public class Problem4 extends BaseClass {
              *         2. Then I will remove the multiple spaces to one space by .replaceall and using \\s+
              *         3. Then I will split the string and use a for loop to then fix the Title Case using different commands
              *         4. Then I'll put it in the placeholderForModifiedPhrase variable.
+             * Step 2: Steps on solving problem commited
+             * Step 3: Code
              */
+            String str = arr[i];
+            String removechars = str.replaceAll("[^a-zA-Z0-9 ]", "");
+            String trimspaces = removechars.trim().replaceAll("\\s+", " ");
+
+            String[] words = trimspaces.split(" ");
+
+            String titleCase = "";
+
+            for(int x = 0;x<words.length;x++){
+                String word = words[x];
+                if(!word.isEmpty()){
+                    String firstLetter = word.substring(0,1).toUpperCase();
+                    String remainingWord = word.substring(1).toLowerCase();
+                    titleCase += firstLetter + remainingWord + " ";
+                }
+            }
+            placeholderForModifiedPhrase = titleCase.trim();
             
              // End Solution Edits
             System.out.println(String.format("Index[%d] \"%s\" | Middle: \"%s\"",i, placeholderForModifiedPhrase, placeholderForMiddleCharacters));
