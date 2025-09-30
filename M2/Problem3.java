@@ -24,8 +24,26 @@ public class Problem3 extends BaseClass {
          *          2. If the instanceof is a number, then we get the positive number and then we can change the cast to the orignal
          *          3. If it's a string, then we have to parse it so it isn't anymore. 
          *          4. After we parse it, we get the absolute value and then turn it back into a string.
-         * 
+         * Step 2: Steps on solving problem commited
+         * Step 3: 
          */
+        for(int i = 0;i<arr.length;i++){
+            Object obj = arr[i];
+            if(obj instanceof Integer){
+                output[i] = Math.abs((Integer)obj);
+            }
+            else if(obj instanceof Float){
+                output[i] = Math.abs((Float)obj);
+            }
+            else if(obj instanceof Double){
+                output[i] = Math.abs((Double)obj);
+            }
+            else if(obj instanceof String){
+                double numValue = Double.parseDouble((String)obj);
+                double posValue = Math.abs(numValue);
+                output[i] = String.valueOf(posValue);
+            }
+        }
         
 
         // End Solution Edits
