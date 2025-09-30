@@ -17,6 +17,15 @@ public class Problem3 extends BaseClass {
         // Step 3: Add code to solve the problem (add/commit as needed)
         Object[] output = new Object[arr.length];
         // Start Solution Edits
+        /*
+         * UCID: ama346    Date: 9/29/2025
+         * Step 1: Sketch out plan using comments
+         *          1. We need to use a loop to go through the whole array and use instanceof
+         *          2. If the instanceof is a number, then we get the positive number and then we can change the cast to the orignal
+         *          3. If it's a string, then we have to parse it so it isn't anymore. 
+         *          4. After we parse it, we get the absolute value and then turn it back into a string.
+         * 
+         */
         
 
         // End Solution Edits
@@ -27,7 +36,7 @@ public class Problem3 extends BaseClass {
     }
 
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "ama346"; // <-- change to your UCID
         // no edits below this line
         printHeader(ucid, 3);
         bePositive(array1, 1);
