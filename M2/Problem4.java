@@ -31,6 +31,15 @@ public class Problem4 extends BaseClass {
         
         for(int i = 0; i <arr.length; i++){
             // Start Solution Edits
+            /*
+             * UCID: ama346    Date:9/26/2025
+             * Step 1: 
+             *         1. First we need to remove the non-alphanumeric characters so I will use .replaceall
+             *            In that I will use "[^a-zA-Z0-9 ]" to remove them
+             *         2. Then I will remove the multiple spaces to one space by .replaceall and using \\s+
+             *         3. Then I will split the string and use a for loop to then fix the Title Case using different commands
+             *         4. Then I'll put it in the placeholderForModifiedPhrase variable.
+             */
             
              // End Solution Edits
             System.out.println(String.format("Index[%d] \"%s\" | Middle: \"%s\"",i, placeholderForModifiedPhrase, placeholderForMiddleCharacters));
@@ -43,7 +52,7 @@ public class Problem4 extends BaseClass {
     }
 
     public static void main(String[] args) {
-        final String ucid = "mt85"; // <-- change to your UCID
+        final String ucid = "ama346"; // <-- change to your UCID
         // No edits below this line
         printHeader(ucid, 4);
 
