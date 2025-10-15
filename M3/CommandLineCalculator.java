@@ -11,8 +11,17 @@ Challenge 1: Command-Line Calculator
 - Capture 5 variations of tests
 */
 
+/*
+ * UCID: ama346    Date: 10/15/2025
+ * Plan: 
+ *  1. we set up 3 command line responses in variables. 2 for the numbers and 1 for the operator. 
+ *  2. We convert the 2 variables for numbers from string to double
+ *  3. For the operator, we first have to make sure it's correct by seeing if it's "+" or "-"
+ *  4. Now we do the operation based on the operator and keep the result the same decimal points as the input. (We have to make sure the operator is right.)
+ */
+
 public class CommandLineCalculator extends BaseClass {
-    private static String ucid = "mt85"; // <-- change to your ucid
+    private static String ucid = "ama346"; // <-- change to your ucid
 
     public static void main(String[] args) {
         printHeader(ucid, 1, "Objective: Implement a calculator using command-line arguments.");
