@@ -34,30 +34,56 @@ public class SlashCommandHandler extends BaseClass {
         Scanner scanner = new Scanner(System.in);
 
         // Can define any variables needed here
+        String userInput;
+        String userInputFormatted;
 
         while (true) {
             System.out.print("Enter command: ");
             // get entered text
+            userInput = scanner.nextLine();
+            userInputFormatted = userInput.toLowerCase();
 
             // check if greet
             //// process greet
-
+            if(userInputFormatted.startsWith("/greet ")){
+                String name = userInputFormatted.substring(7);
+                System.out.println("Hello, " + name + "!");
+            }
             // check if roll
             //// process roll
             //// handle invalid formats
+            else if(userInputFormatted.startsWith("/roll ")){
+                try {
+                    String diceString = userInputFormatted.substring(6);
+                    int dice = diceString.indexOf('d');
+                    int numDice = Integer.parseInt(diceString.substring(0, dice));
+                    int diceSide = Integer.parseInt(diceString.substring(dice + 1));
 
+                    int diceTotal = 0;
+                    for(int i = 0; i<numDice; i++){
+                        int roll = (int)(Math.random() * diceSide) + 1;
+                        diceTotal += roll;
+                    }
+
+                    System.out.println("Rolled " + diceString + " and got " + diceTotal + "!");
+                } catch (Exception e) {
+                    System.out.println("Invalid input of <num>, d, or <sides>");
+                }
+            }
             // check if echo
             //// process echo
-
+            else if(userInputFormatted.startsWith("/echo ")){
+                System.out.println(userInputFormatted.substring(6));
+            }
             // check if quit
             //// process quit
-
-            // handle invalid commnads
-
-            // delete this condition/block, it's just here so the sample runs without edits
-            if (1 == 1) {
-                System.out.println("Breaking loop");
+            else if(userInputFormatted.startsWith("/quit")){
+                System.out.println("End Program!");
                 break;
+            }
+            // handle invalid commnads
+            else{
+                System.out.println("Incorrect command. Try another command!");
             }
         }
 
