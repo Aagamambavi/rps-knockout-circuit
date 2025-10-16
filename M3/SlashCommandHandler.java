@@ -17,7 +17,16 @@ Challenge 2: Simple Slash Command Handler
 import java.util.Scanner;
 
 public class SlashCommandHandler extends BaseClass {
-    private static String ucid = "mt85"; // <-- change to your UCID
+    private static String ucid = "ama346"; // <-- change to your UCID
+
+    /*
+     * UCID: ama346     Date: 10/15/2025
+     * Plan: 
+     * 1. We create a loop so that we can keep giving the program commands to run/execute. 
+     * 2. Since it's not case sensitive, we can covert our user input into either case(for this we'll convert to lower).
+     * 3. We check what command the user input is and do the output according to that. If it's any command other than /quit, we allow for more user inputs. 
+     * 4. If the user input given is invalid, we give an error message. 
+     */
 
     public static void main(String[] args) {
         printHeader(ucid, 2, "Objective: Implement a simple slash command parser.");
