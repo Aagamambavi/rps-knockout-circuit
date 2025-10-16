@@ -45,16 +45,39 @@ public class MadLibsGenerator extends BaseClass {
         // Start edits
 
         // load a random story file
-
+        File[] files = folder.listFiles();
+        int rand = (int)(Math.random() * files.length);
+        File randomStory = files[rand];
         // parse the story lines
-
+        try(Scanner storyScan = new Scanner(randomStory)){
+            while(storyScan.hasNextLine()){
+                lines.add(storyScan.nextLine());
+            }
+        }
+        catch(Exception e){
+            System.out.println("File not readable");
+        }
         // iterate through the lines
+        for(int i = 0; i<lines.size(); i++){
+            String line = lines.get(i);
 
-        // prompt the user for each placeholder (note: there may be more than one
+            // prompt the user for each placeholder (note: there may be more than one
         // placeholder in a line)
-
+            while(line.contains("<") || line.contains(">")){
+            int beginning = line.indexOf("<");
+            int end = line.indexOf(">");
+            String placeholder = line.substring(beginning, end+1);
+            String prompt = placeholder.substring(1, placeholder.length()-1).replace("_", " ");
+            System.out.println("Enter " + prompt + ": ");
+            String userInput = scanner.nextLine();
+            String start = line.substring(0, beginning);
+            String finish = line.substring(end + 1);
+            line = start + userInput + finish;
+        }
         // apply the update to the same collection slot
-
+        lines.set(i, line);
+        }
+        
         // End edits
         System.out.println("\nYour Completed Mad Libs Story:\n");
         StringBuilder finalStory = new StringBuilder();
