@@ -18,7 +18,15 @@ Challenge 3: Mad Libs Generator (Randomized Stories)
 
 public class MadLibsGenerator extends BaseClass {
     private static final String STORIES_FOLDER = "M3/stories";
-    private static String ucid = "mt85"; // <-- change to your ucid
+    private static String ucid = "ama346"; // <-- change to your ucid
+    /*
+     * UCID: ama346    Date: 10/15/2025
+     * Plan: 
+     * 1. One story from the stories folder will get randomly picked
+     * 2. It will read through it. Line by line and put it into an arraylist
+     * 3. For each placeholder found in the story like <noun> and <adjective>, it will ask to replace it with a word and we'll replace it. 
+     * 4. once all the placeholders are replaced, it will print the story with the changes. 
+     */
 
     public static void main(String[] args) {
         printHeader(ucid, 3,
