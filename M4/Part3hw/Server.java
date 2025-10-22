@@ -157,6 +157,26 @@ public class Server {
      *  - Based on who the target itm it formats the message sent so it get's sent to the right person
      *  - If something is missing, it will send an error message
      */
+
+     protected synchronized void handlePrivateMessage(ServerThread sender, String targetName, String message){
+        String senderName = String.format("User[%s]", sender.getClientId());
+        String formattedMessage = String.format("PM from %s: %s", senderName, message);
+        ServerThread targetThread = null;
+        for(ServerThread client: connectedClients.values()){
+            String clientName = String.format("User[%s]", client.getClientId());
+            if(clientName.equalsIgnoreCase(targetName)){
+                targetThread = client;
+                break;
+            }
+        }
+        if(targetThread != null){
+            targetThread.sendToClient(formattedMessage);
+            sender.sendToClient(formattedMessage);
+        }
+        else{
+            sender.sendToClient("Server: Error. User not found. Try again");
+        }
+     }
     // end handle actions
 
     public static void main(String[] args) {

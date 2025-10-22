@@ -223,11 +223,11 @@ public class ServerThread extends Thread {
                     case "pm":
                         if(commandData.length>=4){
                             String target = commandData[2].trim();
-                            String message = commandData[3];
+                            String pMessage = commandData[3];
                             for(int i = 4; i<commandData.length; i++){
-                                message += "," + commandData[i];
+                                pMessage += "," + commandData[i];
                             }
-                            server.handlePrivateMessage(this, target, message);
+                            server.handlePrivateMessage(this, target, pMessage);
                         }
                         else{
                             this.sendToClient("Server: Invalid /pm format. Try again");
