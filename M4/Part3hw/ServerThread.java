@@ -234,6 +234,14 @@ public class ServerThread extends Thread {
                         }
                         wasCommand = true;
                         break;
+                    /*
+                     * UCID: ama346  Date: 10/21/2025
+                     * Plan: 
+                     *  - we add a case for shuffle in the switch statement
+                     *  - we check if it has the 3 parts: / command, shuffle, and message
+                     *  - If it does, we build the message again. We use the handleShuffle method
+                     *  - If it does not, we send an error message
+                     */
                     default:
                         break;
                 }
