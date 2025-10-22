@@ -138,6 +138,16 @@ public class Server {
     protected synchronized void handleMessage(ServerThread sender, String text) {
         relay(sender, text);
     }
+
+    protected synchronized void handleFlip(ServerThread sender){
+        String[] coinFlip = {"heads", "tails"};
+        int choice = (int)(Math.random() * 2);
+        String result = coinFlip[choice];
+        String senderName = String.format("User[%s]", sender.getClientId());
+        String message = String.format("%s flipped a coin and got %s", senderName, result);
+        relay(null, message);
+
+    }
     // end handle actions
 
     public static void main(String[] args) {
