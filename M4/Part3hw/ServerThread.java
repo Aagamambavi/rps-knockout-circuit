@@ -220,6 +220,19 @@ public class ServerThread extends Thread {
                      *  - If not, we send an error message. 
                      */
                     // added more cases/breaks as needed for other commands
+                    case "pm":
+                        if(commandData.length>=4){
+                            String target = commandData[2].trim();
+                            for(int i = 4; i<commandData.length; i++){
+                                message += "," + commandData[i];
+                            }
+                            server.handlePrivateMessage(this, target, message);
+                        }
+                        else{
+                            this.sendToClient("Server: Invalid /pm format. Try again");
+                        }
+                        wasCommand = true;
+                        break;
                     default:
                         break;
                 }
