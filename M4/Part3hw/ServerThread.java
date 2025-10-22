@@ -211,6 +211,14 @@ public class ServerThread extends Thread {
                         server.handleFlip(this);
                         wasCommand = true;
                         break;
+                    /*
+                     * UCID: ama346
+                     * Plan: 
+                     *  - we add a case for pm in this switch statement
+                     *  - If check if the input has 4 parts which are the command from the input, pm, target, message
+                     *  - If it has them, we create the message using a for loop and looping through it
+                     *  - If not, we send an error message. 
+                     */
                     // added more cases/breaks as needed for other commands
                     default:
                         break;
