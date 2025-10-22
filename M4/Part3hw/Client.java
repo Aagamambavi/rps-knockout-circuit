@@ -152,6 +152,15 @@ public class Client {
             }
             wasCommand = true;
         }
+        /*
+         * UCID: ama346  Date: 10/21/2025
+         * Plan:
+         *  - we'll put this one after the /pm else if 
+         *  - we'll take the input and check if it's a proper input
+         *  - If it is, we'll format it and then send it and then send it to the ServerThread file
+         *  - If it's not, we'll show an error message saying that the format is wrong 
+         */
+        
         return wasCommand;
     }
 
