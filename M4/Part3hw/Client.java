@@ -141,6 +141,17 @@ public class Client {
          *  - If it does, we split it into 3 parts which include /pm, the target, and the message"
          *  - If the input follows the format, we send it to the server. If not, we print an error message. 
          */
+        else if(text.startsWith("/pm")){
+            String[] seperateParts = text.split(" ", 3);
+            if(seperateParts.length == 3){
+                String[] commandData = { Constants.COMMAND_TRIGGER, "pm", seperateParts[1], seperateParts[2] };
+                sendToServer(String.join(",", commandData));
+            }
+            else{
+                System.out.println("Invalid /pm message format. Try again");
+            }
+            wasCommand = true;
+        }
         return wasCommand;
     }
 
