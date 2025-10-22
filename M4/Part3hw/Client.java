@@ -133,6 +133,14 @@ public class Client {
             sendToServer(String.join(",", commandData));
             wasCommand = true;
         }
+        /*
+         * UCID: ama346  Date: 10/21/2025
+         * Plan:
+         *  - we'll put it after the /flip else if
+         *  - we check if the input starts with "/pm"
+         *  - If it does, we split it into 3 parts which include /pm, the target, and the message"
+         *  - If the input follows the format, we send it to the server. If not, we print an error message. 
+         */
         return wasCommand;
     }
 
