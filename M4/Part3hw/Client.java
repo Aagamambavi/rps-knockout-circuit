@@ -1,5 +1,6 @@
 package M4.Part3hw;
 
+import M4.Part3hw.TextFX.Color;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -9,8 +10,6 @@ import java.util.Scanner;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-
-import M4.Part3hw.TextFX.Color;
 
 /**
  * Demoing bi-directional communication between client and server in a
@@ -98,6 +97,13 @@ public class Client {
      * @return true if the text was a command or triggered a command
      * @throws IOException
      */
+
+     /*
+      * UCID: ama346   Date: 10/21/2025
+        Plan:
+         - After the /reverse else if statement, we will create one for /flip. 
+         - if the client then does input that, it will get formatted to the correct format and sent to the server file. 
+      */
     private boolean processClientCommand(String text) throws IOException {
         boolean wasCommand = false;
         if (isConnection(text)) {
