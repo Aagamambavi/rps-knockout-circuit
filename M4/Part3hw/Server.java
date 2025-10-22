@@ -186,6 +186,19 @@ public class Server {
          - it shuffles through the array with a for loop and combines the words
          - The message gets formatted and then sent back to everyone. 
       */
+      protected synchronized void handleShuffle(ServerThread sender, String message){
+        String senderName = String.format("User[%s]", sender.getClientId());
+        String[] words = message.split("\\s+");
+        for(int i = 0; i<words.length-1; i++){
+            int x = i + (int)(Math.random() * (words.length-i));
+            String temp = words[i];
+            words[i] = words[x];
+            words[x] = temp;
+        }
+        String shuffledMessage = String.join(" ", words);
+        String formattedMessage = String.format("Shuffled from %s: %s", senderName, shuffledMessage);
+        relay(null, formattedMessage);
+      }
     // end handle actions
 
     public static void main(String[] args) {

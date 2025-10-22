@@ -243,7 +243,7 @@ public class ServerThread extends Thread {
                      *  - If it does not, we send an error message
                      */
                     case "shuffle":
-                        if(commandData.length>3){
+                        if(commandData.length>=3){
                             String shuffledMessage = commandData[2];
                             for(int i = 3; i<commandData.length; i++){
                                 shuffledMessage += "," + commandData[i];
