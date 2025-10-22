@@ -116,6 +116,14 @@ public class Server {
      * 
      * @param serverThread
      */
+
+     /*
+      * UCID: ama346  Date: 10/21/2025
+        Plan: 
+         - we have to create the handleFlip method as we're using that for the /flip input. That command is not written yet
+         - The method will take the message. It will then do the command which is flip a coin
+         - It will then format the answer how it supposed to be and then send the message to everyone connected. 
+      */
     protected synchronized void handleDisconnect(ServerThread sender) {
         disconnect(sender);
     }
