@@ -148,6 +148,15 @@ public class Server {
         relay(null, message);
 
     }
+    
+    /*
+     * UCID: ama346  Date: 10/21/2005
+     * Plan:
+     *  - we now have to create the handlePrivateMessage method because it's used in the ServerThread file
+     *  - It finds the object by using the name
+     *  - Based on who the target itm it formats the message sent so it get's sent to the right person
+     *  - If something is missing, it will send an error message
+     */
     // end handle actions
 
     public static void main(String[] args) {
