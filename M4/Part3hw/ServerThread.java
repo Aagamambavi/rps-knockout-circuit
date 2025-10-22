@@ -1,5 +1,6 @@
 package M4.Part3hw;
 
+import M4.Part3hw.TextFX.Color;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
@@ -7,8 +8,6 @@ import java.net.Socket;
 import java.util.Arrays;
 import java.util.Objects;
 import java.util.function.Consumer;
-
-import M4.Part3hw.TextFX.Color;
 
 /**
  * A server-side representation of a single client
@@ -170,6 +169,13 @@ public class ServerThread extends Thread {
      * @param sender
      * @return true if it was a command, false otherwise
      */
+
+     /*
+      * UCID: ama346  Date: 10/21/2026
+        Plan:
+         - In the switch statement we need to add a case for the /flip entry. 
+         - This will then call a new handler method in the server file
+      */
     private boolean processCommand(String message) {
         boolean wasCommand = false; // control var to use as the return status
 
