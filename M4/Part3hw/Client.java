@@ -160,7 +160,17 @@ public class Client {
          *  - If it is, we'll format it and then send it and then send it to the ServerThread file
          *  - If it's not, we'll show an error message saying that the format is wrong 
          */
-        
+        else if(text.startsWith("/shuffle ")){
+            String message = text.substring(9).trim();
+            if(message.length()>0){
+                String[] commandData = { Constants.COMMAND_TRIGGER, "shuffle", message };
+                sendToServer(String.join(",", commandData));
+            }
+            else{
+                System.out.println("Invalid Format. Try again");
+            }
+            wasCommand = true;
+        }
         return wasCommand;
     }
 
