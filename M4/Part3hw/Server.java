@@ -177,6 +177,15 @@ public class Server {
             sender.sendToClient("Server: Error. User not found. Try again");
         }
      }
+
+     /*
+      * UCID: ama346  Date: 10/21/2025
+        Plan:
+         - we create the handleShuffle method to shuffle the message
+         - It splits the message sent into a String array
+         - it shuffles through the array with a for loop and combines the words
+         - The message gets formatted and then sent back to everyone. 
+      */
     // end handle actions
 
     public static void main(String[] args) {
