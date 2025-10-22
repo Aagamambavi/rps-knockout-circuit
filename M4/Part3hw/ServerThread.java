@@ -238,10 +238,23 @@ public class ServerThread extends Thread {
                      * UCID: ama346  Date: 10/21/2025
                      * Plan: 
                      *  - we add a case for shuffle in the switch statement
-                     *  - we check if it has the 3 parts: / command, shuffle, and message
+                     *  - we check if it has the 3 parts: / command, shuffle, and message. It's not 4 because there's no sender
                      *  - If it does, we build the message again. We use the handleShuffle method
                      *  - If it does not, we send an error message
                      */
+                    case "shuffle":
+                        if(commandData.length>3){
+                            String shuffledMessage = commandData[2];
+                            for(int i = 3; i<commandData.length; i++){
+                                shuffledMessage += "," + commandData[i];
+                            }
+                            server.handleShuffle(this, shuffledMessage);
+                        }
+                        else{
+                            this.sendToClient("Server: Invalid format. Try again.");
+                        }
+                        wasCommand = true;
+                        break;
                     default:
                         break;
                 }
