@@ -245,6 +245,12 @@ public class Room implements AutoCloseable {
     }
 
     protected synchronized void handleDisconnect(BaseServerThread sender) {
+        /*
+         * UCID: ama346
+         * Date: 11/5/2025
+         * Summary: When the server does disconnect, 
+         * the whole thing gets disconnected(server and client)
+         */
         handleDisconnect((ServerThread) sender);
     }
 

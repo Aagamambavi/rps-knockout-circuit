@@ -241,6 +241,11 @@ public enum Client {
      * * @throws IOException
      */
     private void sendDisconnect() throws IOException {
+        /*
+         * UCID: ama346
+         * Date: 11/5/2025
+         * Summary: when disconnect sent, the client will get disconnected
+         */
         Payload payload = new Payload();
         payload.setPayloadType(PayloadType.DISCONNECT);
         sendToServer(payload);
