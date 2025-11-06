@@ -132,6 +132,12 @@ public enum Server {
      * @throws RoomNotFoundException
      * */
     protected void joinRoom(String name, ServerThread client) throws RoomNotFoundException {
+        /*
+         * UCID: ama346
+         * Date: 11/5/2025
+         * Summary: A room is created and the other clients can join the room if they enter
+         * the correct room name. Otherwise, exception is thrown. 
+         */
         final String nameCheck = name.toLowerCase();
         if (!rooms.containsKey(nameCheck)) {
             throw new RoomNotFoundException(String.format("Room %s wasn't found", name));
