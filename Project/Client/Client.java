@@ -252,6 +252,12 @@ public enum Client {
      * @throws IOException
      */
     private void sendMessage(String message) throws IOException {
+        /*
+         * UCID: ama346
+         * Date: 11/5/2025
+         * Summary: You send the message from one client and the other 
+         * client gets the message
+         */
         Payload payload = new Payload();
         payload.setMessage(message);
         payload.setPayloadType(PayloadType.MESSAGE);
