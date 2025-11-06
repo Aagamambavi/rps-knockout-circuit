@@ -49,6 +49,11 @@ public enum Server {
     }
 
     private void start(int port) {
+        /*
+         * UCID: ama346
+         * Date: 11/5/2025
+         * Summary: when we run the server, this code will show that the server is starting ans listening on to port 3000
+         */
         this.port = port;
         // server listening
         info("Listening on port " + this.port);
