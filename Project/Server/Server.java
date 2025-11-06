@@ -61,6 +61,12 @@ public enum Server {
         try (ServerSocket serverSocket = new ServerSocket(port)) {
             createRoom(Room.LOBBY);// create the first room (lobby)
             while (isRunning) {
+                /*
+                 * UCID: ama346
+                 * Date: 11/5/2025
+                 * Summary: While this is running which is the server, it will be waiting for client to connect. When they connect,
+                 * it will say that they've joined. If errors shows, exceptions will run. 
+                 */
                 info("Waiting for next client");
                 Socket incomingClient = serverSocket.accept(); // blocking action, waits for a client connection
                 info("Client connected");
