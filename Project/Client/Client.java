@@ -163,6 +163,12 @@ public enum Client {
                 text = text.replace(Command.REVERSE.command, "").trim();
                 sendReverse(text);
                 wasCommand = true;
+            /*
+             * UCID: ama346
+             * Date: 11/5/20025
+             * Summary: we create a room when the user inputs for one with the name of the room. 
+             * Then other clients can join the room by typing joinroom
+             */
             } else if (text.startsWith(Command.CREATE_ROOM.command)) {
                 text = text.replace(Command.CREATE_ROOM.command, "").trim();
                 if (text == null || text.length() == 0) {
