@@ -113,6 +113,12 @@ public enum Client {
      * @throws IOException
      */
     private boolean processClientCommand(String text) throws IOException {
+        /*
+         * UCID: ama346
+         * Date: 11/5/2025
+         * Summary: We process the connection here. We first give the name and if that's successful, we connect 
+         * to the port 3000 which connects to server.
+         */
         boolean wasCommand = false;
         if (text.startsWith(Constants.COMMAND_TRIGGER)) {
             text = text.substring(1); // remove the /
