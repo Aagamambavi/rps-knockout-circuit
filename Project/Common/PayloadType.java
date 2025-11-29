@@ -10,5 +10,11 @@ public enum PayloadType {
     ROOM_JOIN,
     ROOM_LEAVE,
     REVERSE,
-    MESSAGE // sender and message
+    MESSAGE, // sender and message
+    ROOM_LIST,
+    READY,
+    SYNC_READY, 
+    RESET_READY,
+    PHASE,
+    PICK
 }

@@ -8,45 +8,119 @@ import Project.Common.ConnectionPayload;
 import Project.Common.Constants;
 import Project.Common.Payload;
 import Project.Common.PayloadType;
+import Project.Common.Phase;
+import Project.Common.ReadyPayload;
 import Project.Common.RoomAction;
 import Project.Common.TextFX;
 import Project.Common.TextFX.Color;
 
-/**
- * A server-side representation of a single client
- */
 public class ServerThread extends BaseServerThread {
-    private Consumer<ServerThread> onInitializationComplete; // callback to inform when this object is ready
-
-    /**
-     * A wrapper method so we don't need to keep typing out the long/complex sysout
-     * line inside
-     * * @param message
+    /*
+     * UCID: ama346
+     * Date: 11/26/2025
+     * Summary: ServerThread updated with game-related fields and methods
+     * for tracking ready status, RPS choices, points, and elimination status
      */
+    
+    private Consumer<ServerThread> onInitializationComplete;
+    private boolean isReady = false;
+    private String currentChoice = null;
+    private int points = 0;
+    private boolean isEliminated = false;
+
     protected void info(String message) {
         System.out.println(TextFX.colorize(String.format("Thread[%s]: %s", this.getClientId(), message), Color.CYAN));
     }
 
-    /**
-     * Wraps the Socket connection and takes a Server reference and a callback
-     * * @param myClient
-     * @param server
-     * @param onInitializationComplete method to inform listener that this object is
-     * ready
-     */
     protected ServerThread(Socket myClient, Consumer<ServerThread> onInitializationComplete) {
         Objects.requireNonNull(myClient, "Client socket cannot be null");
         Objects.requireNonNull(onInitializationComplete, "callback cannot be null");
         info("ServerThread created");
-        // get communication channels to single client
         this.client = myClient;
-        // this.clientId = this.threadId(); // An id associated with the thread
-        // instance, used as a temporary identifier
         this.onInitializationComplete = onInitializationComplete;
-
     }
 
-    // Start Send*() Methods
+    public boolean isReady() {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Get ready status for the player
+         */
+        return isReady;
+    }
+
+    public void setReady(boolean isReady) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Set ready status for the player
+         */
+        this.isReady = isReady;
+    }
+
+    public String getCurrentChoice() {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Get current RPS choice (r(Rock), p(Paper), or s(Scissors))
+         */
+        return currentChoice;
+    }
+
+    public void setCurrentChoice(String choice) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Set current RPS choice
+         */
+        this.currentChoice = choice;
+    }
+
+    public int getPoints() {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Get current points for the player
+         */
+        return points;
+    }
+
+    public void setPoints(int points) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Set points for the player
+         */
+        this.points = points;
+    }
+
+    public void addPoint() {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Add a point to player's score
+         */
+        this.points++;
+    }
+
+    public boolean isEliminated() {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Check if player is eliminated or not
+         */
+        return isEliminated;
+    }
+
+    public void setEliminated(boolean eliminated) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Set elimination status for the player
+         */
+        this.isEliminated = eliminated;
+    }
+
     protected boolean sendDisconnect(long clientId) {
         Payload payload = new Payload();
         payload.setClientId(clientId);
@@ -58,26 +132,10 @@ public class ServerThread extends BaseServerThread {
         return sendClientInfo(Constants.DEFAULT_CLIENT_ID, null, RoomAction.JOIN);
     }
 
-    /**
-     * Syncs Client Info (id, name, join status) to the client
-     * * @param clientId   use -1 for reset/clear
-     * @param clientName
-     * @param action     RoomAction of Join or Leave
-     * @return true for successful send
-     */
     protected boolean sendClientInfo(long clientId, String clientName, RoomAction action) {
         return sendClientInfo(clientId, clientName, action, false);
     }
 
-    /**
-     * Syncs Client Info (id, name, join status) to the client
-     * * @param clientId   use -1 for reset/clear
-     * @param clientName
-     * @param action     RoomAction of Join or Leave
-     * @param isSync     True is used to not show output on the client side (silent
-     * sync)
-     * @return true for successful send
-     */
     protected boolean sendClientInfo(long clientId, String clientName, RoomAction action, boolean isSync) {
         ConnectionPayload payload = new ConnectionPayload();
         switch (action) {
@@ -98,26 +156,14 @@ public class ServerThread extends BaseServerThread {
         return sendToClient(payload);
     }
 
-    /**
-     * Sends this client's id to the client.
-     * This will be a successfully connection handshake
-     * * @return true for successful send
-     */
     protected boolean sendClientId() {
         ConnectionPayload payload = new ConnectionPayload();
         payload.setPayloadType(PayloadType.CLIENT_ID);
         payload.setClientId(getClientId());
-        payload.setClientName(getClientName());// Can be used as a Server-side override of username (i.e., profanity
-                                               // filter)
+        payload.setClientName(getClientName());
         return sendToClient(payload);
     }
 
-    /**
-     * Sends a message to the client
-     * * @param clientId who it's from
-     * @param message
-     * @return true for successful send
-     */
     protected boolean sendMessage(long clientId, String message) {
         Payload payload = new Payload();
         payload.setPayloadType(PayloadType.MESSAGE);
@@ -126,14 +172,63 @@ public class ServerThread extends BaseServerThread {
         return sendToClient(payload);
     }
 
-    // End Send*() Methods
+    protected boolean sendCurrentPhase(Phase phase) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Send current game phase to the client
+         */
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.PHASE);
+        payload.setMessage(phase.name());
+        return sendToClient(payload);
+    }
+
+    protected boolean sendReadyStatus(long clientId, boolean isReady) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Send ready status to the client
+         */
+        return sendReadyStatus(clientId, isReady, false);
+    }
+
+    protected boolean sendReadyStatus(long clientId, boolean isReady, boolean isSync) {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Send ready status to the client with sync flag
+         */
+        ReadyPayload payload = new ReadyPayload();
+        payload.setClientId(clientId);
+        payload.setReady(isReady);
+        if (isSync) {
+            payload.setPayloadType(PayloadType.SYNC_READY);
+        }
+        return sendToClient(payload);
+    }
+
+    protected boolean sendResetReady() {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Send reset ready trigger to the client
+         */
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.RESET_READY);
+        return sendToClient(payload);
+    }
+
     @Override
     protected void processPayload(Payload incoming) {
-
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Process incoming payloads for the games
+         */
         switch (incoming.getPayloadType()) {
             case CLIENT_CONNECT:
                 setClientName(((ConnectionPayload) incoming).getClientName().trim());
-
                 break;
             case DISCONNECT:
                 currentRoom.handleDisconnect(this);
@@ -153,6 +248,16 @@ public class ServerThread extends BaseServerThread {
             case ROOM_LEAVE:
                 currentRoom.handleJoinRoom(this, Room.LOBBY);
                 break;
+            case READY:
+                if (currentRoom instanceof GameRoom) {
+                    ((GameRoom) currentRoom).handleReady(this);
+                }
+                break;
+            case PICK:
+                if (currentRoom instanceof GameRoom) {
+                    ((GameRoom) currentRoom).handlePick(this, incoming.getMessage());
+                }
+                break;
             default:
                 System.out.println(TextFX.colorize("Unknown payload type received", Color.RED));
                 break;
@@ -161,7 +266,6 @@ public class ServerThread extends BaseServerThread {
 
     @Override
     protected void onInitialized() {
-        // once receiving the desired client name the object is ready
         onInitializationComplete.accept(this);
     }
 }

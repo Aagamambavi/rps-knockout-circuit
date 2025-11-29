@@ -1,5 +1,6 @@
 package Project.Server;
 
+import Project.Common.LoggerUtil;
 import Project.Common.TextFX;
 import Project.Common.TextFX.Color;
 import Project.Exceptions.DuplicateRoomException;
@@ -8,6 +9,7 @@ import java.io.IOException;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.logging.Level;
 
 public enum Server {
     INSTANCE; // Singleton instance
@@ -120,7 +122,12 @@ public enum Server {
         if (rooms.containsKey(nameCheck)) {
             throw new DuplicateRoomException(String.format("Room %s already exists", name));
         }
-        Room room = new Room(name);
+        Room room;
+        if (nameCheck.equalsIgnoreCase(Room.LOBBY)) {
+            room = new Room(name);
+        } else {
+            room = new GameRoom(name);
+        }
         rooms.put(nameCheck, room);
         info(String.format("Created new Room %s", name));
     }
@@ -195,6 +202,13 @@ public enum Server {
     }
 
     public static void main(String[] args) {
+        LoggerUtil.LoggerConfig config = new LoggerUtil.LoggerConfig();
+        config.setFileSizeLimit(2048 * 1024); // 2MB limit
+        config.setFileCount(5);
+        config.setLogLocation("server.log");
+        config.setFileLogLevel(Level.ALL);
+        config.setConsoleLogLevel(Level.INFO);
+        LoggerUtil.INSTANCE.setConfig(config);
         System.out.println("Server Starting");
         Server server = Server.INSTANCE;
         int port = 3000;

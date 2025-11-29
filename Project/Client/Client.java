@@ -17,6 +17,7 @@ import Project.Common.User;
 import Project.Common.Constants;
 import Project.Common.Command;
 import Project.Common.ConnectionPayload;
+import Project.Common.ReadyPayload;
 import Project.Common.RoomAction;
 import Project.Common.TextFX;
 import Project.Common.TextFX.Color;
@@ -190,6 +191,27 @@ public enum Client {
                 // /leave)
                 sendRoomAction(text, RoomAction.LEAVE);
                 wasCommand = true;
+            } else if (text.equalsIgnoreCase(Command.READY.command)) {
+                /*
+                 * UCID: ama346
+                 * Date: 11/26/2025
+                 * Summary: Make sure the game is ready to start and sends it to the server
+                 */
+                sendReady();
+                wasCommand = true;
+            } else if (text.startsWith(Command.PICK.command)) {
+                /*
+                 * UCID: ama346
+                 * Date: 11/26/2025
+                 * Summary: Selection made whether it's r, p,or s and sends it to the server
+                 */
+                text = text.replace(Command.PICK.command, "").trim();
+                if (text.isEmpty()) {
+                    System.out.println(TextFX.colorize("Usage: /pick <r,p,s>", Color.RED));
+                    return true;
+                }
+                sendPick(text);
+                wasCommand = true;
             }
         }
         return wasCommand;
@@ -248,6 +270,29 @@ public enum Client {
          */
         Payload payload = new Payload();
         payload.setPayloadType(PayloadType.DISCONNECT);
+        sendToServer(payload);
+    }
+
+    private void sendReady() throws IOException {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Tells the server that it's ready to start
+         */
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.READY);
+        sendToServer(payload);
+    }
+
+    private void sendPick(String choice) throws IOException {
+        /*
+         * UCID: ama346
+         * Date: 11/26/2025
+         * Summary: Selection made whether it's r, p,or s and sends it to the server
+         */
+        Payload payload = new Payload();
+        payload.setMessage(choice);
+        payload.setPayloadType(PayloadType.PICK);
         sendToServer(payload);
     }
 
@@ -358,10 +403,42 @@ public enum Client {
             case SYNC_CLIENT:
                 processRoomAction(payload);
                 break;
+            // --- NEW CASES START HERE ---
+            case READY:
+            case SYNC_READY:
+                processReadyStatus(payload);
+                break;
+            case PHASE:
+                System.out.println(TextFX.colorize("Phase: " + payload.getMessage(), Color.YELLOW));
+                break;
+            case RESET_READY:
+                System.out.println(TextFX.colorize("Ready status reset", Color.YELLOW));
+                break;
+            case PICK:
+                System.out.println(TextFX.colorize("You picked: " + payload.getMessage(), Color.GREEN));
+                break;
+            // --- NEW CASES END HERE ---
             default:
-                System.out.println(TextFX.colorize("Unhandled payload type", Color.YELLOW));
+                System.out.println(TextFX.colorize("Unhandled payload type: " + payload.getPayloadType(), Color.YELLOW));
                 break;
 
+        }
+    }
+
+    private void processReadyStatus(Payload payload) {
+        if (payload instanceof ReadyPayload) {
+            ReadyPayload rp = (ReadyPayload) payload;
+            String name = "Player " + rp.getClientId();
+            
+            if (rp.getClientId() == myUser.getClientId()) {
+                name = "You";
+            } 
+            else if (knownClients.containsKey(rp.getClientId())) {
+                name = knownClients.get(rp.getClientId()).getDisplayName();
+            }
+
+            String status = rp.isReady() ? "READY" : "NOT READY";
+            System.out.println(TextFX.colorize(String.format("%s is %s", name, status), Color.GREEN));
         }
     }
 
