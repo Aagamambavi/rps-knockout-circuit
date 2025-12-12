@@ -1,11 +1,9 @@
 package Project.Server;
 
-import java.net.Socket;
-import java.util.Objects;
-import java.util.function.Consumer;
-
 import Project.Common.ConnectionPayload;
 import Project.Common.Constants;
+import Project.Common.GameSettings;
+import Project.Common.GameSettingsPayload;
 import Project.Common.Payload;
 import Project.Common.PayloadType;
 import Project.Common.Phase;
@@ -13,6 +11,9 @@ import Project.Common.ReadyPayload;
 import Project.Common.RoomAction;
 import Project.Common.TextFX;
 import Project.Common.TextFX.Color;
+import java.net.Socket;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 public class ServerThread extends BaseServerThread {
     /*
@@ -25,8 +26,11 @@ public class ServerThread extends BaseServerThread {
     private Consumer<ServerThread> onInitializationComplete;
     private boolean isReady = false;
     private String currentChoice = null;
+    private String lastChoice = null;
     private int points = 0;
     private boolean isEliminated = false;
+    private boolean isAway = false;
+    private boolean isSpectator = false;
 
     protected void info(String message) {
         System.out.println(TextFX.colorize(String.format("Thread[%s]: %s", this.getClientId(), message), Color.CYAN));
@@ -119,6 +123,60 @@ public class ServerThread extends BaseServerThread {
          * Summary: Set elimination status for the player
          */
         this.isEliminated = eliminated;
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Get last choice for cooldown tracking
+     */
+    public String getLastChoice() {
+        return lastChoice;
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Set last choice for cooldown tracking
+     */
+    public void setLastChoice(String choice) {
+        this.lastChoice = choice;
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Check if player is away
+     */
+    public boolean isAway() {
+        return isAway;
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Set away status
+     */
+    public void setAway(boolean away) {
+        this.isAway = away;
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Check if player is spectator
+     */
+    public boolean isSpectator() {
+        return isSpectator;
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Set spectator status
+     */
+    public void setSpectator(boolean spectator) {
+        this.isSpectator = spectator;
     }
 
     protected boolean sendDisconnect(long clientId) {
@@ -219,6 +277,56 @@ public class ServerThread extends BaseServerThread {
         return sendToClient(payload);
     }
 
+    protected boolean sendTimerUpdate(int time) {
+        /*
+         * UCID: ama346
+         * Date: 12/02/2025
+         * Summary: Send timer update to client for UI display
+         */
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.TIMER);
+        payload.setMessage(String.valueOf(time));
+        return sendToClient(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Send elimination status to client
+     */
+    protected boolean sendEliminatedStatus(long clientId, boolean eliminated) {
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.ELIMINATED);
+        payload.setClientId(clientId);
+        payload.setMessage(String.valueOf(eliminated));
+        return sendToClient(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Send game settings to client
+     */
+    protected boolean sendGameSettings(GameSettings settings) {
+        GameSettingsPayload payload = new GameSettingsPayload();
+        payload.setSettings(settings);
+        return sendToClient(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Send away status to client
+     */
+    protected boolean sendAwayStatus(long clientId, boolean isAway) {
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.AWAY);
+        payload.setClientId(clientId);
+        payload.setMessage(String.valueOf(isAway));
+        return sendToClient(payload);
+    }
+
+
     @Override
     protected void processPayload(Payload incoming) {
         /*
@@ -228,7 +336,12 @@ public class ServerThread extends BaseServerThread {
          */
         switch (incoming.getPayloadType()) {
             case CLIENT_CONNECT:
-                setClientName(((ConnectionPayload) incoming).getClientName().trim());
+                ConnectionPayload cp = (ConnectionPayload) incoming;
+                setClientName(cp.getClientName().trim());
+                setSpectator(cp.isSpectator());
+                if (cp.isSpectator()) {
+                    currentRoom.relay(null, String.format("%s joined as spectator", getDisplayName()));
+                }
                 break;
             case DISCONNECT:
                 currentRoom.handleDisconnect(this);
@@ -256,6 +369,17 @@ public class ServerThread extends BaseServerThread {
             case PICK:
                 if (currentRoom instanceof GameRoom) {
                     ((GameRoom) currentRoom).handlePick(this, incoming.getMessage());
+                }
+                break;
+            case AWAY:
+                if (currentRoom instanceof GameRoom) {
+                    ((GameRoom) currentRoom).handleAway(this);
+                }
+                break;
+            case GAME_SETTINGS:
+                if (currentRoom instanceof GameRoom) {
+                    GameSettingsPayload gsp = (GameSettingsPayload) incoming;
+                    ((GameRoom) currentRoom).handleGameSettings(this, gsp.getSettings());
                 }
                 break;
             default:

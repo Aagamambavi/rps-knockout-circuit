@@ -1,30 +1,21 @@
 package Project.Client;
 
+import Project.Client.Interfaces.*;
+import Project.Common.*;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.net.Socket;
 import java.net.UnknownHostException;
-import java.util.Scanner;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
-import Project.Common.Payload;
-import Project.Common.PayloadType;
-import Project.Common.User;
-import Project.Common.Constants;
-import Project.Common.Command;
-import Project.Common.ConnectionPayload;
-import Project.Common.ReadyPayload;
-import Project.Common.RoomAction;
-import Project.Common.TextFX;
-import Project.Common.TextFX.Color;
-
-/**
- * Demoing bi-directional communication between client and server in a
- * multi-client scenario
+/*
+ * UCID: ama346
+ * Date: 12/02/2025
+ * Summary: Client modified for UI integration with event listeners
  */
 public enum Client {
     INSTANCE;
@@ -32,563 +23,483 @@ public enum Client {
     private Socket server = null;
     private ObjectOutputStream out = null;
     private ObjectInputStream in = null;
-    final Pattern ipAddressPattern = Pattern
-            .compile("/connect\\s+(\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}:\\d{3,5})");
-    final Pattern localhostPattern = Pattern.compile("/connect\\s+(localhost:\\d{3,5})");
-    private volatile boolean isRunning = true; // volatile for thread-safe visibility
-    private final ConcurrentHashMap<Long, User> knownClients = new ConcurrentHashMap<Long, User>();
+    private volatile boolean isRunning = false;
+    private final ConcurrentHashMap<Long, User> knownClients = new ConcurrentHashMap<>();
     private User myUser = new User();
+    private boolean isSpectator = false;
+    private String currentRoom = "";
 
-    private void error(String message) {
-        System.out.println(TextFX.colorize(String.format("%s", message), Color.RED));
-    }
+    private List<IConnectionEvents> connectionListeners = new ArrayList<>();
+    private List<IMessageEvents> messageListeners = new ArrayList<>();
+    private List<IRoomEvents> roomListeners = new ArrayList<>();
+    private List<IClientEvents> clientListeners = new ArrayList<>();
+    private List<IReadyEvent> readyListeners = new ArrayList<>();
+    private List<IPhaseEvent> phaseListeners = new ArrayList<>();
+    private List<ITimeEvents> timeListeners = new ArrayList<>();
+    private List<IEliminatedEvent> eliminatedListeners = new ArrayList<>();
+    private List<IGameSettingsEvent> gameSettingsListeners = new ArrayList<>();
+    private List<IAwayEvent> awayListeners = new ArrayList<>();
 
-    // needs to be private now that the enum logic is handling this
     private Client() {
         System.out.println("Client Created");
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Register callback for all event types
+     */
+    public void registerCallback(Object listener) {
+        if (listener instanceof IConnectionEvents) {
+            connectionListeners.add((IConnectionEvents) listener);
+        }
+        if (listener instanceof IMessageEvents) {
+            messageListeners.add((IMessageEvents) listener);
+        }
+        if (listener instanceof IRoomEvents) {
+            roomListeners.add((IRoomEvents) listener);
+        }
+        if (listener instanceof IClientEvents) {
+            clientListeners.add((IClientEvents) listener);
+        }
+        if (listener instanceof IReadyEvent) {
+            readyListeners.add((IReadyEvent) listener);
+        }
+        if (listener instanceof IPhaseEvent) {
+            phaseListeners.add((IPhaseEvent) listener);
+        }
+        if (listener instanceof ITimeEvents) {
+            timeListeners.add((ITimeEvents) listener);
+        }
+        if (listener instanceof IEliminatedEvent) {
+            eliminatedListeners.add((IEliminatedEvent) listener);
+        }
+        if (listener instanceof IGameSettingsEvent) {
+            gameSettingsListeners.add((IGameSettingsEvent) listener);
+        }
+        if (listener instanceof IAwayEvent) {
+            awayListeners.add((IAwayEvent) listener);
+        }
     }
 
     public boolean isConnected() {
         if (server == null) {
             return false;
         }
-        // https://stackoverflow.com/a/10241044
-        // Note: these check the client's end of the socket connect; therefore they
-        // don't really help determine if the server had a problem
-        // and is just for lesson's sake
         return server.isConnected() && !server.isClosed() && !server.isInputShutdown() && !server.isOutputShutdown();
     }
 
-    /**
-     * Takes an IP address and a port to attempt a socket connection to a server.
-     * * @param address
-     * @param port
-     * @return true if connection was successful
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Connect to server with username
      */
-    private boolean connect(String address, int port) {
+    public boolean connect(String address, int port, String username, boolean isSpectator) {
+        myUser.setClientName(username);
         try {
+        this.isSpectator = isSpectator;
             server = new Socket(address, port);
-            // channel to send to server
             out = new ObjectOutputStream(server.getOutputStream());
-            // channel to listen to server
             in = new ObjectInputStream(server.getInputStream());
-            System.out.println("Client connected");
-            // Use CompletableFuture to run listenToServer() in a separate thread
+            isRunning = true;
+            System.out.println("Client connected to " + address + ":" + port);
+            
             CompletableFuture.runAsync(this::listenToServer);
+            
+            sendConnect(isSpectator);
+            
+            return true;
         } catch (UnknownHostException e) {
-            e.printStackTrace();
+            System.err.println("Unknown host: " + address);
+            return false;
         } catch (IOException e) {
-            e.printStackTrace();
+            System.err.println("Connection error: " + e.getMessage());
+            return false;
         }
-        return isConnected();
     }
 
-    /**
-     * <p>
-     * Check if the string contains the <i>connect</i> command
-     * followed by an IP address and port or localhost and port.
-     * </p>
-     * <p>
-     * Example format: 123.123.123.123:3000
-     * </p>
-     * <p>
-     * Example format: localhost:3000
-     * </p>
-     * https://www.w3schools.com/java/java_regex.asp
-     * * @param text
-     * @return true if the text is a valid connection command
-     */
-    private boolean isConnection(String text) {
-        Matcher ipMatcher = ipAddressPattern.matcher(text);
-        Matcher localhostMatcher = localhostPattern.matcher(text);
-        return ipMatcher.matches() || localhostMatcher.matches();
+    // Backward compatibility - defaults to not spectator
+    public boolean connect(String address, int port, String username) {
+        return connect(address, port, username, false);
     }
 
-    /**
-     * Controller for handling various text commands.
-     * <p>
-     * Add more here as needed
-     * </p>
-     * * @param text
-     * @return true if the text was a command or triggered a command
-     * @throws IOException
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Disconnect from server
      */
-    private boolean processClientCommand(String text) throws IOException {
-        /*
-         * UCID: ama346
-         * Date: 11/5/2025
-         * Summary: We process the connection here. We first give the name and if that's successful, we connect 
-         * to the port 3000 which connects to server.
-         */
-        boolean wasCommand = false;
-        if (text.startsWith(Constants.COMMAND_TRIGGER)) {
-            text = text.substring(1); // remove the /
-            // System.out.println("Checking command: " + text);
-            if (isConnection("/" + text)) {
-                if (myUser.getClientName() == null || myUser.getClientName().isEmpty()) {
-                    System.out.println(
-                            TextFX.colorize("Please set your name via /name <name> before connecting", Color.RED));
-                    return true;
-                }
-                // replaces multiple spaces with a single space
-                // splits on the space after connect (gives us host and port)
-                // splits on : to get host as index 0 and port as index 1
-                String[] parts = text.trim().replaceAll(" +", " ").split(" ")[1].split(":");
-                connect(parts[0].trim(), Integer.parseInt(parts[1].trim()));
-                sendClientName(myUser.getClientName());// sync follow-up data (handshake)
-                wasCommand = true;
-            } else if (text.startsWith(Command.NAME.command)) {
-                text = text.replace(Command.NAME.command, "").trim();
-                if (text == null || text.length() == 0) {
-                    System.out.println(TextFX.colorize("This command requires a name as an argument", Color.RED));
-                    return true;
-                }
-                myUser.setClientName(text);// temporary until we get a response from the server
-                System.out.println(TextFX.colorize(String.format("Name set to %s", myUser.getClientName()),
-                        Color.YELLOW));
-                wasCommand = true;
-            } else if (text.equalsIgnoreCase(Command.LIST_USERS.command)) {
-                System.out.println(TextFX.colorize("Known clients:", Color.CYAN));
-                knownClients.forEach((key, value) -> {
-                    System.out.println(TextFX.colorize(String.format("%s%s", value.getDisplayName(),
-                            key == myUser.getClientId() ? " (you)" : ""), Color.CYAN));
-                });
-                wasCommand = true;
-            } else if (Command.QUIT.command.equalsIgnoreCase(text)) {
-                close();
-                wasCommand = true;
-            } else if (Command.DISCONNECT.command.equalsIgnoreCase(text)) {
-                sendDisconnect();
-                wasCommand = true;
-            } else if (text.startsWith(Command.REVERSE.command)) {
-                text = text.replace(Command.REVERSE.command, "").trim();
-                sendReverse(text);
-                wasCommand = true;
-            /*
-             * UCID: ama346
-             * Date: 11/5/20025
-             * Summary: we create a room when the user inputs for one with the name of the room. 
-             * Then other clients can join the room by typing joinroom
-             */
-            } else if (text.startsWith(Command.CREATE_ROOM.command)) {
-                text = text.replace(Command.CREATE_ROOM.command, "").trim();
-                if (text == null || text.length() == 0) {
-                    System.out.println(TextFX.colorize("This command requires a room name as an argument", Color.RED));
-                    return true;
-                }
-                sendRoomAction(text, RoomAction.CREATE);
-                wasCommand = true;
-            } else if (text.startsWith(Command.JOIN_ROOM.command)) {
-                text = text.replace(Command.JOIN_ROOM.command, "").trim();
-                if (text == null || text.length() == 0) {
-                    System.out.println(TextFX.colorize("This command requires a room name as an argument", Color.RED));
-                    return true;
-                }
-                sendRoomAction(text, RoomAction.JOIN);
-                wasCommand = true;
-            } else if (text.startsWith(Command.LEAVE_ROOM.command) || text.startsWith("leave")) {
-                // Note: Accounts for /leave and /leaveroom variants (or anything beginning with
-                // /leave)
-                sendRoomAction(text, RoomAction.LEAVE);
-                wasCommand = true;
-            } else if (text.equalsIgnoreCase(Command.READY.command)) {
-                /*
-                 * UCID: ama346
-                 * Date: 11/26/2025
-                 * Summary: Make sure the game is ready to start and sends it to the server
-                 */
-                sendReady();
-                wasCommand = true;
-            } else if (text.startsWith(Command.PICK.command)) {
-                /*
-                 * UCID: ama346
-                 * Date: 11/26/2025
-                 * Summary: Selection made whether it's r, p,or s and sends it to the server
-                 */
-                text = text.replace(Command.PICK.command, "").trim();
-                if (text.isEmpty()) {
-                    System.out.println(TextFX.colorize("Usage: /pick <r,p,s>", Color.RED));
-                    return true;
-                }
-                sendPick(text);
-                wasCommand = true;
-            }
-        }
-        return wasCommand;
-    }
-
-    // Start Send*() methods
-
-    /**
-     * Sends a room action to the server
-     * * @param roomName
-     * @param roomAction (join, leave, create)
-     * @throws IOException
-     */
-    private void sendRoomAction(String roomName, RoomAction roomAction) throws IOException {
-        Payload payload = new Payload();
-        payload.setMessage(roomName);
-        switch (roomAction) {
-            case CREATE:
-                payload.setPayloadType(PayloadType.ROOM_CREATE);
-                break;
-            case JOIN:
-                payload.setPayloadType(PayloadType.ROOM_JOIN);
-                break;
-            case LEAVE:
-                payload.setPayloadType(PayloadType.ROOM_LEAVE);
-                break;
-            default:
-                System.out.println(TextFX.colorize("Invalid room action", Color.RED));
-                break;
-        }
-        sendToServer(payload);
-    }
-
-    /**
-     * Sends a reverse message action to the server
-     * * @param message
-     * @throws IOException
-     */
-    private void sendReverse(String message) throws IOException {
-        Payload payload = new Payload();
-        payload.setMessage(message);
-        payload.setPayloadType(PayloadType.REVERSE);
-        sendToServer(payload);
-
-    }
-
-    /**
-     * Sends a disconnect action to the server
-     * * @throws IOException
-     */
-    private void sendDisconnect() throws IOException {
-        /*
-         * UCID: ama346
-         * Date: 11/5/2025
-         * Summary: when disconnect sent, the client will get disconnected
-         */
+    public void sendDisconnect() throws IOException {
         Payload payload = new Payload();
         payload.setPayloadType(PayloadType.DISCONNECT);
         sendToServer(payload);
+        cleanup();
     }
 
-    private void sendReady() throws IOException {
-        /*
-         * UCID: ama346
-         * Date: 11/26/2025
-         * Summary: Tells the server that it's ready to start
-         */
-        Payload payload = new Payload();
-        payload.setPayloadType(PayloadType.READY);
-        sendToServer(payload);
+    private void cleanup() {
+        isRunning = false;
+        try {
+            if (out != null) {
+                out.close();
+            }
+            if (in != null) {
+                in.close();
+            }
+            if (server != null) {
+                server.close();
+            }
+        } catch (IOException e) {
+            System.err.println("Cleanup error: " + e.getMessage());
+        }
+        
+        long clientId = myUser.getClientId();
+        
+        for (IConnectionEvents listener : connectionListeners) {
+            listener.onClientDisconnect(clientId);
+        }
+        
+        myUser.reset();
     }
 
-    private void sendPick(String choice) throws IOException {
-        /*
-         * UCID: ama346
-         * Date: 11/26/2025
-         * Summary: Selection made whether it's r, p,or s and sends it to the server
-         */
-        Payload payload = new Payload();
-        payload.setMessage(choice);
-        payload.setPayloadType(PayloadType.PICK);
-        sendToServer(payload);
+    private void listenToServer() {
+        try {
+            while (isRunning) {
+                Payload payload = (Payload) in.readObject();
+                if (payload != null) {
+                    processPayload(payload);
+                }
+            }
+        } catch (Exception e) {
+            if (isRunning) {
+                System.err.println("Connection lost: " + e.getMessage());
+            }
+        } finally {
+            cleanup();
+        }
     }
 
-    /**
-     * Sends a message to the server
-     * * @param message
-     * @throws IOException
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Process incoming payloads from server
      */
-    private void sendMessage(String message) throws IOException {
-        /*
-         * UCID: ama346
-         * Date: 11/5/2025
-         * Summary: You send the message from one client and the other 
-         * client gets the message
-         */
+    private void processPayload(Payload payload) {
+        System.out.println("Received payload: " + payload.getPayloadType());
+        
+        switch (payload.getPayloadType()) {
+            case CLIENT_ID:
+                handleClientId((ConnectionPayload) payload);
+                break;
+            case SYNC_CLIENT:
+            case ROOM_JOIN:
+                handleClientSync((ConnectionPayload) payload);
+                break;
+            case ROOM_LEAVE:
+                handleClientLeave((ConnectionPayload) payload);
+                break;
+            case MESSAGE:
+                handleMessage(payload);
+                break;
+            case DISCONNECT:
+                handleDisconnect(payload);
+                break;
+            case READY:
+            case SYNC_READY:
+                handleReady((ReadyPayload) payload);
+                break;
+            case RESET_READY:
+                handleResetReady();
+                break;
+            case PHASE:
+                handlePhase(payload);
+                break;
+            case TIMER:
+                handleTimer(payload);
+                break;
+            case ELIMINATED:
+                handleEliminated(payload);
+                break;
+            case GAME_SETTINGS:
+                handleGameSettings((GameSettingsPayload) payload);
+                break;
+            case AWAY:
+                handleAway(payload);
+                break;
+            default:
+                System.out.println("Unknown payload type: " + payload.getPayloadType());
+                break;
+        }
+    }
+
+    private void handleClientId(ConnectionPayload payload) {
+        myUser.setClientId(payload.getClientId());
+        if (payload.getClientName() != null && !payload.getClientName().isEmpty()) {
+            myUser.setClientName(payload.getClientName());
+        }
+        System.out.println("My client info: " + myUser.getDisplayName());
+        
+        for (IConnectionEvents listener : connectionListeners) {
+            listener.onReceiveClientId(myUser.getClientId());
+        }
+    }
+
+    private void handleClientSync(ConnectionPayload payload) {
+        User user = new User();
+        user.setClientId(payload.getClientId());
+        user.setClientName(payload.getClientName());
+        knownClients.put(user.getClientId(), user);
+        
+        for (IRoomEvents listener : roomListeners) {
+            listener.onRoomAction(user.getClientId(), currentRoom, true, false);
+        }
+    }
+
+    private void handleClientLeave(ConnectionPayload payload) {
+        User user = knownClients.remove(payload.getClientId());
+        
+        for (IRoomEvents listener : roomListeners) {
+            listener.onRoomAction(payload.getClientId(), currentRoom, false, false);
+        }
+    }
+
+    private void handleMessage(Payload payload) {
+        for (IMessageEvents listener : messageListeners) {
+            listener.onMessageReceive(payload.getClientId(), payload.getMessage());
+        }
+    }
+
+    private void handleDisconnect(Payload payload) {
+        knownClients.remove(payload.getClientId());
+        for (IConnectionEvents listener : connectionListeners) {
+            listener.onClientDisconnect(payload.getClientId());
+        }
+    }
+
+    private void handleReady(ReadyPayload payload) {
+        for (IReadyEvent listener : readyListeners) {
+            listener.onReceiveReady(payload.getClientId(), payload.isReady(), false);
+        }
+    }
+
+    private void handleResetReady() {
+        for (IReadyEvent listener : readyListeners) {
+            listener.onReceiveReady(Constants.DEFAULT_CLIENT_ID, false, false);
+        }
+    }
+
+    private void handlePhase(Payload payload) {
+        String phaseName = payload.getMessage();
+        Phase phase = Phase.valueOf(phaseName);
+        for (IPhaseEvent listener : phaseListeners) {
+            listener.onReceivePhase(phase);
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Handle timer updates from server for UI display
+     */
+    private void handleTimer(Payload payload) {
+        String message = payload.getMessage();
+        try {
+            int time = Integer.parseInt(message);
+            for (ITimeEvents listener : timeListeners) {
+                listener.onTimerUpdate(TimerType.ROUND, time);
+            }
+        } catch (NumberFormatException e) {
+            System.err.println("Invalid timer value: " + message);
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Handle elimination status updates from server
+     */
+    private void handleEliminated(Payload payload) {
+        long clientId = payload.getClientId();
+        boolean eliminated = Boolean.parseBoolean(payload.getMessage());
+        for (IEliminatedEvent listener : eliminatedListeners) {
+            listener.onEliminatedUpdate(clientId, eliminated);
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Handle game settings updates from server
+     */
+    private void handleGameSettings(GameSettingsPayload payload) {
+        for (IGameSettingsEvent listener : gameSettingsListeners) {
+            listener.onGameSettingsUpdate(payload.getSettings());
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Handle away status updates from server
+     */
+    private void handleAway(Payload payload) {
+        long clientId = payload.getClientId();
+        boolean isAway = Boolean.parseBoolean(payload.getMessage());
+        for (IAwayEvent listener : awayListeners) {
+            listener.onAwayUpdate(clientId, isAway);
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Send chat message
+     */
+    public void sendMessage(String message) throws IOException {
         Payload payload = new Payload();
-        payload.setMessage(message);
         payload.setPayloadType(PayloadType.MESSAGE);
+        payload.setMessage(message);
         sendToServer(payload);
     }
 
-    /**
-     * Sends the client's name to the server (what the user desires to be called)
-     * * @param name
-     * @throws IOException
-     */
-    private void sendClientName(String name) throws IOException {
+    private void sendConnect(boolean isSpectator) throws IOException {
         ConnectionPayload payload = new ConnectionPayload();
-        payload.setClientName(name);
         payload.setPayloadType(PayloadType.CLIENT_CONNECT);
+        payload.setClientName(myUser.getClientName());
+        payload.setSpectator(isSpectator);
+        sendToServer(payload);
+    }
+
+    // Backward compatibility
+    private void sendConnect() throws IOException {
+        sendConnect(false);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Send ready status
+     */
+    public void sendReady() throws IOException {
+        ReadyPayload payload = new ReadyPayload();
+        payload.setReady(true);
+        sendToServer(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Send RPS choice
+     */
+    public void sendPick(String choice) throws IOException {
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.PICK);
+        payload.setMessage(choice);
+        sendToServer(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: Send game settings to server
+     */
+    public void sendGameSettings(GameSettings settings) throws IOException {
+        GameSettingsPayload payload = new GameSettingsPayload();
+        payload.setSettings(settings);
+        sendToServer(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: Toggle away status
+     */
+    public void sendAway() throws IOException {
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.AWAY);
+        sendToServer(payload);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Send room action
+     */
+    public void sendRoomAction(String roomName, RoomAction action) throws IOException {
+        Payload payload = new Payload();
+        switch (action) {
+            case CREATE:
+                payload.setPayloadType(PayloadType.ROOM_CREATE);
+                currentRoom = roomName;
+                break;
+            case JOIN:
+                payload.setPayloadType(PayloadType.ROOM_JOIN);
+                currentRoom = roomName;
+                break;
+            case LEAVE:
+                payload.setPayloadType(PayloadType.ROOM_LEAVE);
+                currentRoom = Constants.LOBBY;
+                break;
+            case LIST:
+                payload.setPayloadType(PayloadType.ROOM_LIST);
+                break;
+        }
+        payload.setMessage(roomName);
+        sendToServer(payload);
+        
+        if (action == RoomAction.JOIN || action == RoomAction.CREATE) {
+            for (IRoomEvents listener : roomListeners) {
+                listener.onReceiveRoomList(new ArrayList<>(), "Joined " + roomName);
+            }
+        }
+    }
+
+    public void sendDoTurn(String data) throws IOException {
+        Payload payload = new Payload();
+        payload.setPayloadType(PayloadType.MESSAGE);
+        payload.setMessage(data);
         sendToServer(payload);
     }
 
     private void sendToServer(Payload payload) throws IOException {
-        if (isConnected()) {
-            out.writeObject(payload);
-            out.flush(); // good practice to ensure data is written out immediately
-        } else {
-            System.out.println(
-                    "Not connected to server (hint: type `/connect host:port` without the quotes and replace host/port with the necessary info)");
+        if (!isConnected()) {
+            throw new IOException("Not connected to server");
         }
-    }
-    // End Send*() methods
-
-    public void start() throws IOException {
-        System.out.println("Client starting");
-
-        // Use CompletableFuture to run listenToInput() in a separate thread
-        CompletableFuture<Void> inputFuture = CompletableFuture.runAsync(this::listenToInput);
-
-        // Wait for inputFuture to complete to ensure proper termination
-        inputFuture.join();
+        out.writeObject(payload);
+        out.flush();
     }
 
-    /**
-     * Listens for messages from the server
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Check if client is spectator
      */
-    private void listenToServer() {
-        try {
-            while (isRunning && isConnected()) {
-                Payload fromServer = (Payload) in.readObject(); // blocking read
-                if (fromServer != null) {
-                    processPayload(fromServer);
-
-                } else {
-                    System.out.println("Server disconnected");
-                    break;
-                }
-            }
-        } catch (ClassCastException | ClassNotFoundException cce) {
-            System.err.println("Error reading object as specified type: " + cce.getMessage());
-            cce.printStackTrace();
-        } catch (IOException e) {
-            if (isRunning) {
-                System.out.println("Connection dropped");
-                e.printStackTrace();
-            }
-        } finally {
-            closeServerConnection();
-        }
-        System.out.println("listenToServer thread stopped");
+    public boolean isSpectator() {
+        return isSpectator;
     }
 
-    private void processPayload(Payload payload) {
-        switch (payload.getPayloadType()) {
-            case CLIENT_CONNECT:// unused
-                break;
-            case CLIENT_ID:
-                processClientData(payload);
-                break;
-            case DISCONNECT:
-                processDisconnect(payload);
-                break;
-            case MESSAGE:
-                processMessage(payload);
-                break;
-            case REVERSE:
-                processReverse(payload);
-                break;
-            case ROOM_CREATE: // unused
-                break;
-            case ROOM_JOIN:
-                processRoomAction(payload);
-                break;
-            case ROOM_LEAVE:
-                processRoomAction(payload);
-                break;
-            case SYNC_CLIENT:
-                processRoomAction(payload);
-                break;
-            // --- NEW CASES START HERE ---
-            case READY:
-            case SYNC_READY:
-                processReadyStatus(payload);
-                break;
-            case PHASE:
-                System.out.println(TextFX.colorize("Phase: " + payload.getMessage(), Color.YELLOW));
-                break;
-            case RESET_READY:
-                System.out.println(TextFX.colorize("Ready status reset", Color.YELLOW));
-                break;
-            case PICK:
-                System.out.println(TextFX.colorize("You picked: " + payload.getMessage(), Color.GREEN));
-                break;
-            // --- NEW CASES END HERE ---
-            default:
-                System.out.println(TextFX.colorize("Unhandled payload type: " + payload.getPayloadType(), Color.YELLOW));
-                break;
-
-        }
+    public User getMyUser() {
+        return myUser;
     }
 
-    private void processReadyStatus(Payload payload) {
-        if (payload instanceof ReadyPayload) {
-            ReadyPayload rp = (ReadyPayload) payload;
-            String name = "Player " + rp.getClientId();
-            
-            if (rp.getClientId() == myUser.getClientId()) {
-                name = "You";
-            } 
-            else if (knownClients.containsKey(rp.getClientId())) {
-                name = knownClients.get(rp.getClientId()).getDisplayName();
-            }
-
-            String status = rp.isReady() ? "READY" : "NOT READY";
-            System.out.println(TextFX.colorize(String.format("%s is %s", name, status), Color.GREEN));
-        }
+    public boolean isMyClientIdSet() {
+        return myUser.getClientId() != Constants.DEFAULT_CLIENT_ID;
     }
 
-    // Start process*() methods
-    private void processClientData(Payload payload) {
-        if (myUser.getClientId() != Constants.DEFAULT_CLIENT_ID) {
-            System.out.println(TextFX.colorize("Client ID already set, this shouldn't happen", Color.YELLOW));
-
-        }
-        myUser.setClientId(payload.getClientId());
-        myUser.setClientName(((ConnectionPayload) payload).getClientName());// confirmation from Server
-        knownClients.put(myUser.getClientId(), myUser);
-        System.out.println(TextFX.colorize("Connected", Color.GREEN));
+    public boolean isMyClientId(long clientId) {
+        return myUser.getClientId() == clientId;
     }
 
-    private void processDisconnect(Payload payload) {
-        if (payload.getClientId() == myUser.getClientId()) {
-            knownClients.clear();
-            myUser.reset();
-            System.out.println(TextFX.colorize("You disconnected", Color.RED));
-        } else if (knownClients.containsKey(payload.getClientId())) {
-            User disconnectedUser = knownClients.remove(payload.getClientId());
-            if (disconnectedUser != null) {
-                System.out.println(TextFX.colorize(String.format("%s disconnected", disconnectedUser.getDisplayName()),
-                        Color.RED));
-            }
+    public String getDisplayNameFromId(long clientId) {
+        if (isMyClientId(clientId)) {
+            return myUser.getDisplayName();
         }
-
+        User user = knownClients.get(clientId);
+        if (user != null) {
+            return user.getDisplayName();
+        }
+        return "Unknown#" + clientId;
     }
 
-    private void processRoomAction(Payload payload) {
-        if (!(payload instanceof ConnectionPayload)) {
-            error("Invalid payload subclass for processRoomAction");
-            return;
-        }
-        ConnectionPayload connectionPayload = (ConnectionPayload) payload;
-        // use DEFAULT_CLIENT_ID to clear knownClients (mostly for disconnect and room
-        // transitions)
-        if (connectionPayload.getClientId() == Constants.DEFAULT_CLIENT_ID) {
-            knownClients.clear();
-            return;
-        }
-        switch (connectionPayload.getPayloadType()) {
-
-            case ROOM_LEAVE:
-                // remove from map
-                if (knownClients.containsKey(connectionPayload.getClientId())) {
-                    knownClients.remove(connectionPayload.getClientId());
-                }
-                if (connectionPayload.getMessage() != null) {
-                    System.out.println(TextFX.colorize(connectionPayload.getMessage(), Color.YELLOW));
-                }
-
-                break;
-            case ROOM_JOIN:
-                if (connectionPayload.getMessage() != null) {
-                    System.out.println(TextFX.colorize(connectionPayload.getMessage(), Color.GREEN));
-                }
-                // cascade to manage knownClients
-            case SYNC_CLIENT:
-                // add to map
-                if (!knownClients.containsKey(connectionPayload.getClientId())) {
-                    User user = new User();
-                    user.setClientId(connectionPayload.getClientId());
-                    user.setClientName(connectionPayload.getClientName());
-                    knownClients.put(connectionPayload.getClientId(), user);
-                }
-                break;
-            default:
-                error("Invalid payload type for processRoomAction");
-                break;
-        }
-    }
-
-    private void processMessage(Payload payload) {
-        System.out.println(TextFX.colorize(payload.getMessage(), Color.BLUE));
-    }
-
-    private void processReverse(Payload payload) {
-        System.out.println(TextFX.colorize(payload.getMessage(), Color.PURPLE));
-    }
-    // End process*() methods
-
-    /**
-     * Listens for keyboard input from the user
-     */
-    private void listenToInput() {
-        try (Scanner si = new Scanner(System.in)) {
-            System.out.println("Waiting for input"); // moved here to avoid console spam
-            while (isRunning) { // Run until isRunning is false
-                String userInput = si.nextLine();
-                if (!processClientCommand(userInput)) {
-                    sendMessage(userInput);
-                }
-            }
-        } catch (IOException ioException) {
-            System.out.println("Error in listentToInput()");
-            ioException.printStackTrace();
-        }
-        System.out.println("listenToInput thread stopped");
-    }
-
-    /**
-     * Closes the client connection and associated resources
-     */
-    private void close() {
-        isRunning = false;
-        closeServerConnection();
-        System.out.println("Client terminated");
-        // System.exit(0); // Terminate the application
-    }
-
-    /**
-     * Closes the server connection and associated resources
-     */
-    private void closeServerConnection() {
-        try {
-            if (out != null) {
-                System.out.println("Closing output stream");
-                out.close();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        try {
-            if (in != null) {
-                System.out.println("Closing input stream");
-                in.close();
-            }
-        } catch (Exception e) {
-            e.printStackTrace();
-        }
-        try {
-            if (server != null) {
-                System.out.println("Closing connection");
-                server.close();
-                System.out.println("Closed socket");
-            }
-        } catch (IOException e) {
-            e.printStackTrace();
-        }
-    }
-
-    public static void main(String[] args) {
-        Client client = Client.INSTANCE;
-        try {
-            client.start();
-        } catch (IOException e) {
-            System.out.println("Exception from main()");
-            e.printStackTrace();
-        }
+    public List<User> getKnownClients() {
+        return new ArrayList<>(knownClients.values());
     }
 }
