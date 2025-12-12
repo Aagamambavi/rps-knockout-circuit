@@ -16,5 +16,9 @@ public enum PayloadType {
     SYNC_READY, 
     RESET_READY,
     PHASE,
-    PICK
+    PICK, 
+    TIMER,
+    ELIMINATED, 
+    GAME_SETTINGS,
+    AWAY
 }

@@ -1,9 +1,11 @@
 package Project.Server;
 
+import Project.Common.Constants;
+import Project.Common.GameMode;
+import Project.Common.GameSettings;
 import Project.Common.LoggerUtil;
 import Project.Common.Phase;
 import Project.Common.TimedEvent;
-import Project.Common.Constants;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -16,6 +18,7 @@ public class GameRoom extends BaseGameRoom {
 
     private TimedEvent roundTimer = null;
     private TimedEvent turnTimer = null;
+    private GameSettings gameSettings = new GameSettings();
 
     public GameRoom(String name) {
         super(name);
@@ -53,7 +56,10 @@ public class GameRoom extends BaseGameRoom {
          * Summary: Timer for round (30 seconds)
          */
         roundTimer = new TimedEvent(30, () -> onRoundEnd());
-        roundTimer.setTickCallback((time) -> System.out.println("Round Time: " + time));
+        roundTimer.setTickCallback((time) -> {
+            System.out.println("Round Time: " + time);
+            sendTimerToAll(time);
+        });
     }
 
     private void resetRoundTimer() {
@@ -120,10 +126,13 @@ public class GameRoom extends BaseGameRoom {
         LoggerUtil.INSTANCE.info("onRoundStart() start");
         changePhase(Phase.CHOOSING);
         clientsInRoom.values().stream()
-            .filter(sp -> !sp.isEliminated())
-            .forEach(sp -> sp.setCurrentChoice(null));
+            .filter(sp -> !sp.isEliminated() && !sp.isAway())
+            .forEach(sp -> {
+                sp.setLastChoice(sp.getCurrentChoice());
+                sp.setCurrentChoice(null);
+            });
         
-        relay(null, "Round starting! You have 30 seconds to choose. Use /pick <r,p,s>");
+        relay(null, "Round starting! You have 30 seconds to choose. Click Rock, Paper, or Scissors button!");
         resetRoundTimer();
         startRoundTimer();
 
@@ -182,9 +191,10 @@ public class GameRoom extends BaseGameRoom {
             sp.setCurrentChoice(null);
             sp.setPoints(0);
             sp.setEliminated(false);
+            syncEliminatedStatus(sp);
         });
         
-        relay(null, "Type /ready when you want to play again!");
+        relay(null, "Click the Ready button when you want to play again!");
         LoggerUtil.INSTANCE.info("onSessionEnd() end");
     }
 
@@ -209,7 +219,7 @@ public class GameRoom extends BaseGameRoom {
          * Summary: Process battles between all active players one by one
          */
         List<ServerThread> activePlayers = clientsInRoom.values().stream()
-            .filter(sp -> !sp.isEliminated() && sp.getCurrentChoice() != null)
+            .filter(sp -> !sp.isEliminated() && !sp.isAway() && !sp.isSpectator() && sp.getCurrentChoice() != null)
             .collect(Collectors.toList());
 
         if (activePlayers.size() < 2) {
@@ -217,10 +227,81 @@ public class GameRoom extends BaseGameRoom {
         }
         relay(null, "=== Battle Results ===");
 
-        for (int i = 0; i < activePlayers.size(); i++) {
-            ServerThread attacker = activePlayers.get(i);
-            ServerThread defender = activePlayers.get((i + 1) % activePlayers.size());
-            processSingleBattle(attacker, defender);
+        /*
+         * UCID: ama346
+         * Date: 12/03/2025
+         * Summary: If only 2 players remain, battle once. Otherwise do round-robin.
+         */
+        if (activePlayers.size() == 2) {
+            processSingleBattle(activePlayers.get(0), activePlayers.get(1));
+        } else {
+            for (int i = 0; i < activePlayers.size(); i++) {
+                ServerThread attacker = activePlayers.get(i);
+                ServerThread defender = activePlayers.get((i + 1) % activePlayers.size());
+                processSingleBattle(attacker, defender);
+            }
+        }
+
+        /*
+         * UCID: ama346
+         * Date: 12/11/2025
+         * Summary: Eliminate player(s) with lowest points after all battles
+         */
+        eliminateLowestPlayers(activePlayers);
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: Eliminate players based on game mode rules
+     */
+    private void eliminateLowestPlayers(List<ServerThread> players) {
+        if (players.isEmpty()) {
+            return;
+        }
+
+        int maxPoints = players.stream()
+            .mapToInt(ServerThread::getPoints)
+            .max()
+            .orElse(0);
+        
+        int minPoints = players.stream()
+            .mapToInt(ServerThread::getPoints)
+            .min()
+            .orElse(0);
+
+        // Check if everyone has the same points (complete tie)
+        if (maxPoints == minPoints) {
+            relay(null, "It's a complete tie! Everyone tied.");
+            relay(null, "Returning to ready screen...");
+            try {
+                Thread.sleep(2000);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+            onSessionEnd();
+            return;
+        }
+
+        // RPS5: Eliminate all non-winners (only highest survive)
+        // RPS3 and Bird/Water/Stone: Eliminate only lowest
+        if (gameSettings.getMode() == GameMode.RPS5) {
+            players.stream()
+                .filter(sp -> sp.getPoints() < maxPoints)
+                .forEach(sp -> {
+                    sp.setEliminated(true);
+                    syncEliminatedStatus(sp);
+                    relay(null, String.format("%s was eliminated!", sp.getDisplayName()));
+                });
+        } else {
+            // RPS3 and BIRD_WATER_STONE: Only eliminate players with minimum points
+            players.stream()
+                .filter(sp -> sp.getPoints() == minPoints)
+                .forEach(sp -> {
+                    sp.setEliminated(true);
+                    syncEliminatedStatus(sp);
+                    relay(null, String.format("%s was eliminated!", sp.getDisplayName()));
+                });
         }
     }
 
@@ -228,7 +309,7 @@ public class GameRoom extends BaseGameRoom {
         /*
          * UCID: ama346
          * Date: 11/19/2025
-         * Summary: Processing the one battle based on conditions, gives points and eliminated client whos losing
+         * Summary: Processing the one battle based on conditions, gives points but does not eliminate yet
          */
         String attackChoice = normalizeChoice(attacker.getCurrentChoice());
         String defendChoice = normalizeChoice(defender.getCurrentChoice());
@@ -241,33 +322,78 @@ public class GameRoom extends BaseGameRoom {
             return;
         }
 
-        boolean attackerWins = 
-            (attackChoice.equals("r") && defendChoice.equals("s")) ||
-            (attackChoice.equals("p") && defendChoice.equals("r")) ||
-            (attackChoice.equals("s") && defendChoice.equals("p"));
+        boolean attackerWins = determineWinner(attackChoice, defendChoice);
         if (attackerWins) {
             attacker.addPoint();
             relay(null, String.format("Result: %s wins!", attacker.getDisplayName()));
             relay(null, String.format("%s now has %d points", attacker.getDisplayName(), attacker.getPoints()));
-            defender.setEliminated(true);
-            relay(null, String.format("%s was eliminated!", defender.getDisplayName()));
         } else {
             defender.addPoint();
             relay(null, String.format("Result: %s wins!", defender.getDisplayName()));
             relay(null, String.format("%s now has %d points", defender.getDisplayName(), defender.getPoints()));
-            attacker.setEliminated(true);
-            relay(null, String.format("%s was eliminated!", attacker.getDisplayName()));
         }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: Determine winner based on game mode
+     */
+    private boolean determineWinner(String attackChoice, String defendChoice) {
+        switch (gameSettings.getMode()) {
+            case RPS5:
+                return determineWinnerRPS5(attackChoice, defendChoice);
+            case BIRD_WATER_STONE:
+                return determineWinnerBirdWaterStone(attackChoice, defendChoice);
+            case RPS3:
+            default:
+                return determineWinnerRPS3(attackChoice, defendChoice);
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: RPS3 win logic
+     */
+    private boolean determineWinnerRPS3(String attack, String defend) {
+        return (attack.equals("r") && defend.equals("s")) ||
+               (attack.equals("p") && defend.equals("r")) ||
+               (attack.equals("s") && defend.equals("p"));
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: RPS5 win logic with Lizard and Spock
+     */
+    private boolean determineWinnerRPS5(String attack, String defend) {
+        return (attack.equals("r") && (defend.equals("s") || defend.equals("l"))) ||
+               (attack.equals("p") && (defend.equals("r") || defend.equals("k"))) ||
+               (attack.equals("s") && (defend.equals("p") || defend.equals("l"))) ||
+               (attack.equals("l") && (defend.equals("k") || defend.equals("p"))) ||
+               (attack.equals("k") && (defend.equals("r") || defend.equals("s")));
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: Bird Water Stone win logic
+     */
+    private boolean determineWinnerBirdWaterStone(String attack, String defend) {
+        return (attack.equals("b") && defend.equals("w")) ||
+               (attack.equals("w") && defend.equals("s")) ||
+               (attack.equals("s") && defend.equals("b"));
     }
 
     private void checkWinCondition() {
         /*
          * UCID: ama346
          * Date: 11/19/2025
-         * Summary: Check if game should end or continue to happen depending on players still active
+         * Summary: Check if game should end - excludes spectators
          */
         List<ServerThread> remaining = clientsInRoom.values().stream()
-            .filter(sp -> !sp.isEliminated())
+            .filter(sp -> !sp.isEliminated() && !sp.isSpectator())
             .collect(Collectors.toList());
 
         if (remaining.size() == 1) {
@@ -320,6 +446,11 @@ public class GameRoom extends BaseGameRoom {
         if (choice.equals("rock")) return "r";
         if (choice.equals("paper")) return "p";
         if (choice.equals("scissors")) return "s";
+        if (choice.equals("lizard")) return "l";
+        if (choice.equals("spock")) return "k";
+        if (choice.equals("bird")) return "b";
+        if (choice.equals("water")) return "w";
+        if (choice.equals("stone")) return "s";
         return choice;
     }
 
@@ -334,7 +465,11 @@ public class GameRoom extends BaseGameRoom {
         switch (choice) {
             case "r": return "Rock";
             case "p": return "Paper";
-            case "s": return "Scissors";
+            case "s": return gameSettings.getMode() == GameMode.BIRD_WATER_STONE ? "Stone" : "Scissors";
+            case "l": return "Lizard";
+            case "k": return "Spock";
+            case "b": return "Bird";
+            case "w": return "Water";
             default: return choice;
         }
     }
@@ -354,6 +489,11 @@ public class GameRoom extends BaseGameRoom {
                 return;
             }
 
+            if (sender.isAway()) {
+                sender.sendMessage(Constants.DEFAULT_CLIENT_ID, "You are away and cannot pick!");
+                return;
+            }
+
             if (sender.getCurrentChoice() != null) {
                 sender.sendMessage(Constants.DEFAULT_CLIENT_ID, "You already made your choice!");
                 return;
@@ -362,7 +502,13 @@ public class GameRoom extends BaseGameRoom {
             choice = normalizeChoice(choice);
             if (!isValidChoice(choice)) {
                 sender.sendMessage(Constants.DEFAULT_CLIENT_ID, 
-                    "Invalid choice! Use: r (rock), p (paper), or s (scissors)");
+                    "Invalid choice! Check available options for this mode.");
+                return;
+            }
+
+            if (gameSettings.isCooldownEnabled() && choice.equals(sender.getLastChoice())) {
+                sender.sendMessage(Constants.DEFAULT_CLIENT_ID, 
+                    "Cooldown active! You cannot pick the same option twice in a row.");
                 return;
             }
 
@@ -380,20 +526,30 @@ public class GameRoom extends BaseGameRoom {
         /*
          * UCID: ama346
          * Date: 11/19/2025
-         * Summary: Make sure than input is either: r, p ,s
+         * Summary: Validate choice based on game mode
          */
-        return choice != null && 
-               (choice.equals("r") || choice.equals("p") || choice.equals("s"));
+        if (choice == null) return false;
+        
+        switch (gameSettings.getMode()) {
+            case RPS5:
+                return choice.equals("r") || choice.equals("p") || choice.equals("s") || 
+                       choice.equals("l") || choice.equals("k");
+            case BIRD_WATER_STONE:
+                return choice.equals("b") || choice.equals("w") || choice.equals("s");
+            case RPS3:
+            default:
+                return choice.equals("r") || choice.equals("p") || choice.equals("s");
+        }
     }
 
     private void checkAllChosen() {
         /*
          * UCID: ama346
          * Date: 11/19/2025
-         * Summary: Checks if everyone playing the game has made their choice
+         * Summary: Checks if all active (non-eliminated, non-away, non-spectator) players have chosen
          */
         boolean allChosen = clientsInRoom.values().stream()
-            .filter(sp -> !sp.isEliminated())
+            .filter(sp -> !sp.isEliminated() && !sp.isAway() && !sp.isSpectator())
             .allMatch(sp -> sp.getCurrentChoice() != null);
 
         if (allChosen) {
@@ -401,5 +557,72 @@ public class GameRoom extends BaseGameRoom {
             resetRoundTimer();
             onRoundEnd();
         }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Sync elimination status to all clients
+     */
+    private void syncEliminatedStatus(ServerThread player) {
+        clientsInRoom.values().forEach(sp -> {
+            sp.sendEliminatedStatus(player.getClientId(), player.isEliminated());
+        });
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/02/2025
+     * Summary: Send timer update to all players in room
+     */
+    private void sendTimerToAll(int time) {
+        clientsInRoom.values().forEach(player -> {
+            player.sendTimerUpdate(time);
+        });
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Handle away status toggle
+     */
+    public void handleAway(ServerThread player) {
+        player.setAway(!player.isAway());
+        clientsInRoom.values().forEach(sp -> {
+            sp.sendAwayStatus(player.getClientId(), player.isAway());
+        });
+        if (player.isAway()) {
+            relay(null, String.format("%s is away", player.getDisplayName()));
+        } else {
+            relay(null, String.format("%s is back", player.getDisplayName()));
+        }
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/03/2025
+     * Summary: Handle game settings update
+     */
+    public void handleGameSettings(ServerThread player, GameSettings settings) {
+        this.gameSettings = settings;
+        clientsInRoom.values().forEach(sp -> {
+            sp.sendGameSettings(settings);
+        });
+        relay(null, String.format("Game mode set to: %s, Cooldown: %s", 
+            settings.getMode(), settings.isCooldownEnabled() ? "Enabled" : "Disabled"));
+    }
+
+    /*
+     * UCID: ama346
+     * Date: 12/11/2025
+     * Summary: Override message handling to block spectators
+     */
+    @Override
+    public void handleMessage(ServerThread sender, String message) {
+        if (sender.isSpectator()) {
+            sender.sendMessage(Constants.DEFAULT_CLIENT_ID, "Spectators cannot send messages");
+            return;
+        }
+        super.handleMessage(sender, message);
     }
 }
