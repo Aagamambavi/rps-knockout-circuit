@@ -4,8 +4,6 @@
 
 Join a room from the desktop client, lock in a move before the timer expires, and watch the server resolve a circuit of head-to-head matchups. Players earn points from their matchups and advance according to the selected elimination rules. Friends can join as spectators to follow the game.
 
-[Watch the project demo](https://youtu.be/wZ1RwFznigs)
-
 ## What you can do
 
 | Feature | How it works |
@@ -69,4 +67,4 @@ The client and server exchange Java payload objects over TCP. A move starts as a
 
 ---
 
-Built by **Aagam Ambavi** for **NJIT IT114**. The final application is in [`Project/`](Project); the other milestone folders and [project proposal](proposal.md) document its development.
+Built by **Aagam Ambavi** for **NJIT IT114**. The final application is in [`Project/`](Project). The milestone folders document its development.
